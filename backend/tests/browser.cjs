@@ -134,6 +134,9 @@ const assert = require('node:assert/strict')
       local_id:'1001',send_time:1793152800,content:'请全班周五前提交材料'}
     await click('群聊同步')
     await click('选择后台归档目录')
+    await page.locator('#nativePick:enabled').waitFor()
+    assert.equal(await page.locator('#nativeChoices button').count(),1,
+      await page.locator('#nativeHint').innerText())
     await page.locator('#nativeChoices button').click()
     await page.locator('#nativeRows').getByText(/后台验收群/).waitFor()
     assert.equal(await page.locator('#items').getByText('历史不应出现').count(),0)

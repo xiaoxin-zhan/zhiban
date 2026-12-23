@@ -44,7 +44,7 @@ def exercise(path, split):
             (folder/"status.json").write_text(json.dumps(dict(group="后台验收群")),encoding="utf8")
             (folder/"messages.jsonl").write_text(json.dumps(dict(conv_id="R:background",
                 conversation="后台验收群",local_id="old",send_time=1700000000,content="历史不应出现")),encoding="utf8")
-            with patch("app.monitor.pick_root",return_value=folder):
+            with patch("app.monitor.pick_root",return_value=folder.resolve()):
                 subprocess.run(["node", str(Path(__file__).with_name("browser.cjs")), url, str(folder/"messages.jsonl")],
                                check=True, timeout=180)
         finally:
