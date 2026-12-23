@@ -440,17 +440,20 @@ function setupBackground() {
             await update()
           } catch(e) {note.textContent=e.message;end.disabled=false}
         }
-        const warn=group.modified && Date.now()/1000-group.modified>300
+        const warn=!group.error && group.modified && Date.now()/1000-group.modified>300
         block.append(node('strong',group.name+' · '+group.state),
-          node('small','起点 '+stamp(group.started_at)+' · 本次运行新增 '+(group.received||0)+' 条'),
+          node('small','本地 JSONL 归档 · 监听起点 '+stamp(group.started_at)),
           node('small','上次检查 '+stamp(group.checked)),
-          node('small','归档更新时间 '+stamp(group.modified)))
-        if(warn) block.append(node('small','归档超过 5 分钟未变化，请核对消息来源是否正常。'))
+          node('small','最近通过校验的文件修改时间 '+stamp(group.modified)),
+          node('small','本次监听已收 '+(group.received||0)+' 条消息 · '+
+            (group.last_received_at?'最近接收 '+stamp(group.last_received_at):'暂无接收时间')))
+        if(group.error) block.append(node('small',group.error+'。后台将自动重试。'))
+        else if(warn) block.append(node('small','文件已超过 5 分钟未更新。若群里有新消息，请检查上游是否仍在导出。'))
         block.append(end)
         rows.append(block)
       }
       $('backgroundBadge').hidden=!groups.length
-      $('backgroundBadge').textContent='后台归档 · '+groups.length+' 个群'+(groups.some(g=>g.state!=='检查归档中')?' · 待检查':'')
+      $('backgroundBadge').textContent='后台归档 · '+groups.length+' 个群'+(groups.some(g=>g.error)?' · 同步异常':groups.some(g=>!g.checked)?' · 待检查':'')
     } catch(e) {
       if(panel.hidden) hint('后台监听需要新版服务，请停止旧服务并重新运行 start.ps1。')
       else note.textContent='后台状态获取失败，正在重试'

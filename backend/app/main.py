@@ -167,7 +167,10 @@ def create_app(path: Path, *, serve_frontend: bool = True, maintainer: int = 0) 
     @api.patch("/api/subscriptions/{sid}")
     def configure(sid: int, data: archive.Settings, db: DB, identity: Identity):
         with watcher.lock:
-            return archive.configure(db, identity.user_id, sid, data)
+            result = archive.configure(db, identity.user_id, sid, data)
+            if not data.enabled:
+                watcher.stats.pop((identity.user_id,sid),None)
+            return result
 
     @api.post("/api/subscriptions/{sid}/sync")
     def sync(sid: int, data: archive.Snapshot, db: DB, identity: Identity):

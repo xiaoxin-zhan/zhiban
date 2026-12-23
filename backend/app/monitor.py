@@ -101,6 +101,25 @@ def fill(db, uid, folder, slots):
     return count
 
 
+def failure_reason(exc):
+    # Never send raw exceptions (paths, message text or database values) to the page.
+    if isinstance(exc, FileNotFoundError):
+        return "找不到目录或归档文件，请检查导出位置"
+    if isinstance(exc, PermissionError):
+        return "无法读取归档，请检查目录权限"
+    if isinstance(exc, OSError):
+        return "读取失败，请检查磁盘和归档目录"
+    if isinstance(exc, archive.SnapshotError):
+        return {"bad_row": "消息行格式错误，文件可能尚未写完",
+                "wrong_group": "消息不属于所选群，请核对导出目录",
+                "conflict": "同一消息编号对应多条不同内容"}.get(exc.code, "消息校验失败")
+    if isinstance(exc, HTTPException) and exc.status_code == 422:
+        return "归档为空，请等待上游导出消息"
+    if isinstance(exc, (ValueError, KeyError, TypeError)):
+        return "请检查群信息、文件格式及 16 MiB 大小限制"
+    return "同步失败，请查看同步诊断"
+
+
 class Monitor:
     def __init__(self,sessions):
         self.sessions=sessions
@@ -151,8 +170,13 @@ class Monitor:
             sid=sub["id"]
             result=archive.sync(db,uid,sid,snap,folder=str(folder))
             self.resume(identity)
+            now=int(time.time())
+            old=self.stats.get((uid,sid),{})
+            created=result["created"]
             self.stats[uid,sid]=dict(state="已核对归档",modified=modified,
-                received=result["created"],updates=result["created"],checked=int(time.time()))
+                received=old.get("received",0)+created,updates=old.get("updates",0)+created,
+                checked=now,last_received_at=now if created else old.get("last_received_at"),
+                error=None)
             return {"id":sid,"started_at":result["started_at"],"created":result["created"]}
 
     def listing(self,db,uid):
@@ -162,7 +186,9 @@ class Monitor:
             dict(uid=uid))
         with self.lock:
             return [dict(id=r.id,name=r.group_name,started_at=r.started_at,
-                **self.stats.get((uid,r.id),dict(state="等待检查"))) for r in rows]
+                source="local_jsonl",
+                **self.stats.get((uid,r.id),dict(state="等待检查",last_received_at=None,error=None)))
+                for r in rows]
 
     def check(self,db,uid,row):
         folder=Path(row.folder)
@@ -189,12 +215,15 @@ class Monitor:
             else:
                 pending=False
             self.stats[key]=dict(state="检查归档中",checked=now,modified=modified,reviewed=now,
+                last_received_at=int(time.time()) if created else old.get("last_received_at"),error=None,
                 signature=signature,digest=digest,pending=pending,
                 received=old.get("received",0)+created,updates=old.get("updates",0)+created+filled)
         except Exception as exc:
             db.rollback()
             self.stats[key]=dict(state="等待归档恢复" if isinstance(exc,OSError) else "归档校验或同步失败，将重试",
-                checked=now,received=old.get("received",0),updates=old.get("updates",0))
+                checked=now,modified=old.get("modified"),error=failure_reason(exc),
+                last_received_at=old.get("last_received_at"),
+                received=old.get("received",0),updates=old.get("updates",0))
 
     def poll(self):
         with self.lock:

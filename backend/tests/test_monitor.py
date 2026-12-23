@@ -108,3 +108,69 @@ def test_upgrade_hides_existing_group_only(tmp_path):
             VALUES(1,1,1,'a',1,'历史'),(1,2,NULL,'b',1,'手动')""")
     with TestClient(create_app(path)),sqlite3.connect(path) as con:
         assert con.execute("SELECT legacy_group FROM notices ORDER BY id").fetchall()==[(1,),(0,)]
+
+
+def test_selected_group_status_and_retry(tmp_path,monkeypatch):
+    root=tmp_path/"exports"
+    root.mkdir()
+    selected=root/"chosen"
+    other=root/"other"
+    files(selected,row(1))
+    files(other,row(1,conv="R:other"))
+    monkeypatch.setattr("app.monitor.pick_root",lambda:root)
+    # Drive each cycle explicitly so the worker cannot race file replacements.
+    monkeypatch.setattr("app.monitor.Monitor.run",lambda self:None)
+    with TestClient(create_app(tmp_path/"state.db")) as client:
+        register(client)
+        choices=client.post(M+"/pick").json()
+        assert len(choices)==2
+        token=next(g["token"] for g in choices if g["label"]=="chosen")
+        data=dict(token=token,dataset="校园",mode="notice")
+        start=client.post(M,json=data).json()["started_at"]
+        poll=client.app.state.monitor.poll
+
+        def status():
+            group,=client.get(M).json()
+            assert group["source"]=="local_jsonl"
+            assert str(root) not in str(group)
+            return group
+
+        assert status()["last_received_at"] is None
+        files(other,row(2,"未选群",start,conv="R:other"))
+        files(selected,row(1),row(2,"新增通知",start),row(3,"迟到历史",start-1))
+        poll()
+        good=status()
+        assert good["received"]==1 and good["last_received_at"]>=start
+        assert [n["title"] for n in client.get(N).json()]==["新增通知"]
+        assert client.post(M,json=data).json()["created"]==0
+        assert status()["received"]==1
+
+        for line,reason in [('{"content":"隐私半行',"格式"),
+                            (row(9,conv="R:other"),"所选群"),
+                            ("","为空")]:
+            files(selected,line)
+            poll()
+            failed=status()
+            assert reason in failed["error"] and "隐私半行" not in str(failed)
+            assert failed["last_received_at"]==good["last_received_at"]
+            assert failed["received"]==1
+        files(selected,row(2,"新增通知",start))
+        poll()
+        assert status()["error"] is None
+        assert status()["last_received_at"]==good["last_received_at"]
+        files(selected,row(2,"新增通知",start),row(4,"恢复后新增",start+1))
+        poll()
+        poll()
+        assert status()["received"]==2
+        assert client.delete(M+"/1").status_code==204
+        assert client.post(M,json=data).json()["created"]==0
+        assert status()["received"]==0 and status()["last_received_at"] is None
+
+        files(selected,row(5,"再次新增",start+60))
+        poll()
+        assert status()["received"]==1
+        for enabled in (False,True):
+            response=client.patch("/api/subscriptions/1",json=dict(enabled=enabled,mode="notice"))
+            assert response.status_code==200
+        assert client.post(M,json=data).json()["created"]==0
+        assert status()["received"]==0 and status()["last_received_at"] is None
