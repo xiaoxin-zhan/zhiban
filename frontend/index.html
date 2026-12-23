@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知办 · 通知中心</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><img src="/logo.png" width="40" height="40" alt=""><b>知办</b>
+<span class="muted">校园通知助手</span>
+<nav id="user" hidden><button id="aiSettings">DeepSeek 设置</button><button id="settings"></button><button id="logout">退出登录</button></nav>
+</header>
+<div id="status" role="status"></div>
+<main id="guest">
+<section class="intro">
+<small>知办　/　校园通知助手</small>
+<h1>把散落的通知，<br>整理成自己的清单。</h1>
+<p>保存课程通知和报名信息，随时回看原文。<br>与自己相关的事项，可以单独查看和关注。</p>
+<div class="paper" aria-hidden="true"><i>✓</i><div><strong>软件工程 · 课程报告</strong><br><small>示例　 · 　与我相关</small></div><span>★</span></div>
+</section>
+<form id="credentials" class="card">
+<h2 id="authTitle">登录知办</h2>
+<label>账号<input name="username" autocomplete="username" maxlength="64" required></label>
+<label>密码<input name="password" type="password" autocomplete="current-password" minlength="6" maxlength="128" required placeholder="至少 6 位"></label>
+<label hidden id="repeat">确认密码<input name="confirm_password" type="password" autocomplete="new-password" disabled></label>
+<button class="primary" id="enter">登录</button>
+<button type="button" id="switch">还没有账号？注册</button>
+<small>账号和通知保存在这台电脑上。共用电脑请在使用后退出登录。</small>
+</form>
+</main>
+<main id="workspace" hidden>
+<button id="alertLine" hidden></button><small id="reminderHealth" role="status"></small>
+<section id="today">
+<div class="dayHead"><div><strong>今日概览</strong>　<small id="dayLabel"></small></div>
+<button id="askAll">跨通知问答</button><button id="daily" class="primary">生成简报</button></div>
+<div id="metrics"></div></section>
+<section class="bar"><h1>通知中心</h1><nav><button id="supportBtn" hidden>帮助与反馈</button><button id="myTasks">我的待办</button><button id="groups">群聊同步</button><button id="add" class="primary">＋ 导入通知</button></nav></section>
+<button id="backgroundBadge" hidden></button><button id="watchBadge" hidden></button><div id="syncNote" role="status"></div>
+<article class="card">
+<section class="tools"><div id="tabs">
+<button data-tab="all" aria-pressed="true">全部通知</button><button data-tab="related">与我相关</button><button data-tab="starred">我的关注</button><button data-tab="pending">待确认</button>
+</div><input type="search" id="query" placeholder="按标题搜索" aria-label="按标题搜索"></section>
+<div id="items"></div>
+</article>
+</main>
+<dialog id="editor"><form id="entry">
+<h2>导入通知</h2>
+<label>通知标题<input name="title" maxlength="90" required placeholder="例如　软件工程课程报告提交"></label>
+<label>来源链接<input type="url" name="source_url" maxlength="8192" placeholder="https://…　可只保存网址，稍后补录"></label>
+<label>消息原文<textarea name="body" placeholder="粘贴消息原文，最多 20,000 字"></textarea></label>
+<label>选择附件<input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf,.docx,.xlsx"></label>
+<small>链接、原文、附件至少填一项。仅保存网址，不自动读取网页。可附 1 个 JPG、PNG、PDF、DOCX 或 XLSX，最大 20 MB。</small>
+<footer><button type="button" data-close>取消</button><button class="primary">确认导入</button></footer>
+<output></output>
+</form></dialog>
+<dialog id="profile"><form id="student">
+<h2>个人资料</h2>
+<label>昵称<input name="nickname" maxlength="90"></label>
+<label>兴趣关键词<input name="interests" placeholder="竞赛、讲座、实习（最多 12 个）"></label>
+<label>年级<input name="grade" maxlength="90" placeholder="例如　2024 级"></label>
+<label>学院<input name="college" maxlength="90"></label>
+<label>专业<input name="major" maxlength="90"></label>
+<label>班级<input name="class_name" maxlength="90"></label>
+<footer><button type="button" data-close>稍后填写</button><button class="primary">保存资料</button></footer>
+<output></output>
+</form></dialog>
+<dialog id="detail"><h2 id="title"></h2>
+<section id="brief"><strong>办理要点</strong><small>本地规则提取 · 请核对原文</small><button id="singleAI">DeepSeek 分析与问答</button><dl id="facts"></dl>
+<div id="alertTime"></div><div id="dueText"></div>
+<button id="reanalyze">重新分析</button><button id="editDue">核对截止时间</button><button id="addTask">加入待办</button>
+<details id="history"><summary>时间更正记录</summary><div></div></details></section>
+<h3>消息依据</h3><div id="texts"></div>
+<label>办理类型<select id="category"><option value="pending">待确认</option><option value="required">必须办理</option><option value="optional">自愿参与</option><option value="info">仅需知悉</option></select></label>
+<label>这条通知和我有关吗？
+<select id="applies"><option value="null">待确认</option><option value="true">与我相关</option><option value="false">与我无关</option></select></label>
+<footer><button id="splitBtn" hidden>拆分消息</button><button id="remove">删除通知</button><button id="star"></button><button class="primary" data-close>关闭</button></footer>
+<output></output></dialog>
+<dialog id="addition"><form id="supplement">
+<h2>补录正文</h2><small id="target"></small>
+<label>补充内容<textarea name="body" required placeholder="保留原始消息，本次内容将单独标注时间"></textarea></label>
+<footer><button type="button" data-close>取消</button><button class="primary">保存补录</button></footer>
+<output></output></form></dialog>
+<dialog id="archive">
+<h2>群聊同步</h2>
+<section id="watchBox">
+<h3>选择要监听的企微信群</h3>
+<small>选择本机的 export 归档目录，切换目录会停止原监听。勾选并确认后才读取对应消息。首次只记录历史编号，之后每 3 秒检查新增消息。上游需持续更新归档。</small>
+<div id="backgroundGroups" hidden>
+<h4>后台监听 · 推荐</h4>
+<small>首次选择电脑上的归档目录，逐群开启。关页继续运行，重启服务并登录后自动补收。停止再开启会跳过停用期间的消息。</small>
+<button type="button" id="nativePick">选择后台归档目录</button>
+<div id="nativeChoices"></div><small id="nativeHint" role="status"></small><div id="nativeRows"></div>
+</div>
+<h4>仅本页监听</h4>
+<button type="button" id="pickRoot">选择企微归档根目录</button>
+<div id="catalog" hidden>
+<input type="search" aria-label="搜索群聊" id="groupSearch" placeholder="搜索群名">
+<div id="groupOptions"></div>
+<small id="choiceCount"></small>
+<button type="button" id="applyGroups" class="primary">仅监听勾选群</button>
+</div>
+<small id="watchHint" role="status"></small>
+<div id="watchState"></div>
+<button type="button" id="stopGroups" hidden>停止全部监听</button>
+</section>
+<h3>历史订阅</h3><small>历史订阅不会自动启动监听。停止后已导入的通知仍保留。</small>
+<div id="subscriptions"></div>
+<form id="archiveForm">
+<label>归档来源名称<input name="dataset" required maxlength="80" value="校园账号" placeholder="同一企业微信账号始终用同一名称"></label>
+<small>同一企业微信账号请沿用同一名称。不同账号请分开命名。</small>
+<label>整理方式<select name="mode"><option value="notice">通知群 · 保留非空消息</option><option value="mixed">混合群 · 过滤常见回执和简短闲聊</option></select></label>
+<small>以上设置用于新群，已有订阅保留原整理方式。选择单个 JSONL 文件会手动导入历史记录。选择目录只监听新增消息。</small>
+<input id="archiveFile" type="file" accept=".jsonl" hidden>
+<button type="button" id="pickFile">选择 JSONL 文件</button>
+<button type="button" id="pickFolder">选择归档目录</button>
+<p id="preview">尚未选择归档</p>
+<output role="status"></output>
+<footer><button type="button" data-close>关闭</button><button id="syncNow" disabled class="primary">确认同步</button></footer>
+</form></dialog>
+<dialog id="tasks"><h2>我的待办</h2><button id="enableDesktop">开启桌面通知</button><button id="traySwitch" hidden>开启 Windows 托盘</button><small id="notifyHint"></small><div id="taskRows"></div><output></output>
+<footer><button data-close>返回通知中心</button></footer></dialog>
+<dialog id="deadline"><form id="dueForm">
+<h2>核对截止时间</h2><p id="evidence"></p>
+<label>截止时间（北京时间）<input id="when" type="datetime-local" required></label>
+<label>更正依据<input id="reason" maxlength="300" required placeholder="请说明依据，例如老师补发的报名通知"></label>
+<output></output><footer><button type="button" data-close>取消</button><button class="primary">确认时间</button></footer>
+</form></dialog>
+<dialog id="supportPanel">
+<h2>帮助与反馈</h2><small id="roleInfo"></small>
+<nav><button id="feedbackTab">问题反馈</button><button id="diagnoseTab">同步诊断</button></nav>
+<section id="feedbackBody">
+<form id="feedbackForm">
+<label>反馈类型<select name="kind"><option>误合并</option><option>分类错误</option><option>时间错误</option><option>附件缺失</option><option>其他</option></select></label>
+<label>问题描述<textarea name="description" required maxlength="1000" rows="3" placeholder="描述问题和预期结果，请勿填写密钥或私人消息"></textarea></label>
+<small>仅保存在本机，维护账号可查看你提交的文字。</small>
+<button class="primary">提交反馈</button></form>
+<div id="feedbackRows"></div></section>
+<section id="diagBody" hidden>
+<form id="diagFilter"><label>订阅编号<input name="sid" type="number" min="1" placeholder="全部"></label>
+<label>起始日期<input type="date" name="since"></label><label>结束日期<input type="date" name="until"></label>
+<button>查询记录</button></form>
+<small>北京时间 · 每批失败会整体回滚。附件缺失数为当前值。</small><div id="diagRows"></div></section>
+<output role="status"></output><footer><button data-close>关闭</button></footer>
+</dialog>
+<dialog id="splitPanel"><h2>拆分消息</h2>
+<p>勾选需移到新通知的消息，附件和补录将一同移走。至少保留一条消息。</p>
+<div id="splitRows"></div><div id="splitPreview"></div>
+<output role="status"></output>
+<footer><button data-close>取消</button><button id="splitCheck">预览拆分</button><button id="splitConfirm" class="primary" hidden>确认拆分</button></footer>
+</dialog>
+<dialog id="deletion"><h2>确认删除通知？</h2><p id="impact"></p>
+<small>知办会删除相关原文、补录、时间记录和附件。群归档中的相同来源编号将跳过。原归档文件不受影响。此操作无法撤销。</small>
+<output></output><footer><button data-close>取消</button><button id="keep">保留待办并删除通知</button>
+<button class="primary" id="discard">确认删除</button></footer></dialog>
+<dialog id="connection"><form id="keyForm">
+<h2>DeepSeek 设置</h2>
+<p id="connectionStatus"></p>
+<label>模型<select id="model"><option value="deepseek-flash">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label>
+<label>API Key<input type="password" autocomplete="off" id="secret" minlength="8" maxlength="512" required placeholder="在本机粘贴 API Key"></label>
+<small>测试仅发送固定测试句，可能产生少量费用。密钥只用于本次登录，保存在本机服务内存中，退出或重启服务后需重新填写。</small>
+<p><a href="https://platform.deepseek.com/api_keys" rel="noopener noreferrer" target="_blank">前往 DeepSeek 开放平台 ↗</a></p>
+<output role="status"></output>
+<footer><button type="button" data-close>关闭</button><button type="button" id="forget">清除密钥</button><button class="primary" id="connect">测试并启用</button></footer>
+</form></dialog>
+<dialog id="copilot">
+<h2>知办助手</h2>
+<div class="dayHead"><span id="configured"></span><button id="configure">配置密钥</button></div>
+<div id="scope"></div><div id="sources"></div>
+<label>使用方式<select id="intent"></select></label>
+<label id="questionLabel">问题<textarea id="question" maxlength="500" placeholder="例如，需要准备什么材料？"></textarea></label>
+<small>仅发送预览中的内容和固定指令，不读取附件正文。请先确认有权分享。调用按 DeepSeek 账户计费，回答请核对原文。</small>
+<div id="payload" hidden><h3>即将发送给 DeepSeek</h3><pre></pre></div>
+<output role="status"></output><div id="answers"></div>
+<footer><button data-close>关闭</button><button id="prepare">预览发送内容</button><button id="generate" class="primary" hidden>确认发送</button></footer>
+</dialog>
+</body></html>
